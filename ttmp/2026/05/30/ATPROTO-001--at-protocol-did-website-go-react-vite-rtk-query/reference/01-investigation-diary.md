@@ -13,13 +13,22 @@ Topics:
 DocType: reference
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: cmd/server/main.go
+      Note: HTTP server with ServeMux routing (commit ef7deea)
+    - Path: frontend/src/App.tsx
+      Note: React terminal UI with command parser (commit ef7deea)
+    - Path: internal/resolver/directory.go
+      Note: Core resolver wrapping indigo identity package (commit ef7deea)
 ExternalSources: []
-Summary: "Chronological investigation diary for ATPROTO-001"
-LastUpdated: 2026-05-30
-WhatFor: "Track implementation journey, failures, and decisions"
-WhenToUse: "Before resuming work on this ticket, read this diary first"
+Summary: Chronological investigation diary for ATPROTO-001
+LastUpdated: 2026-05-30T00:00:00Z
+WhatFor: Track implementation journey, failures, and decisions
+WhenToUse: Before resuming work on this ticket, read this diary first
 ---
+
+
+
 
 # Diary
 
@@ -76,10 +85,12 @@ Thorough research ensures the design doc is grounded in the actual protocol spec
 - The scope parser design — the permission spec has complex syntax with positional params, wildcards, and percent-encoding
 
 ### What should be done in the future
-- Upload design doc + source material to reMarkable
-- Add detailed tasks to the ticket tasks.md
-- Begin Phase 1 implementation (Go backend skeleton + identity API)
-- Implement Phase 2 (frontend terminal UI)
+- Phase 2: Polish the terminal UI, add DIDDocumentView
+- Phase 3: Repository explorer
+- Phase 4: Permission scope parser
+- Phase 5: Firehose monitor
+- Phase 6: Labels viewer
+- Phase 7: Polish and deployment
 
 ### Code review instructions
 - Read the design doc at `design-doc/01-at-protocol-did-website-design-implementation-guide.md`
@@ -92,3 +103,78 @@ Thorough research ensures the design doc is grounded in the actual protocol spec
 - Design doc is 48KB, covers 7 major sections
 - Go module will be `atproto-did-explorer`
 - Frontend will be in `frontend/` subdirectory with Vite
+
+## Step 2: Phase 1 Implementation — Go Backend + React Frontend Skeleton
+
+Implemented the full Phase 1: a working Go backend with identity resolution API and a React/Vite/RTK-Query frontend with macOS 1 retro monochrome terminal UI. The system resolves DIDs and handles in real time, showing every step of the resolution chain.
+
+### Prompt Context
+
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** Continue implementing the DID explorer as designed, starting with Phase 1.
+
+**Inferred user intent:** Get a working end-to-end system that resolves identities, as the foundation for all future phases.
+
+**Commit (code):** ef7deea — "Phase 1: Go backend + React/Vite/RTK-Query frontend skeleton"
+
+### What I did
+- Created Go module `atproto-did-explorer` with indigo dependency
+- Implemented `internal/resolver/directory.go` — wraps indigo's `BaseDirectory` and `Directory` interface
+- Exposed 3 API endpoints: `/api/identity/resolve/{id}`, `/api/identity/verify/{handle}`, `/api/identity/did-document/{did}`
+- Each endpoint returns step-by-step resolution details (DNS, HTTPS, DID doc, verification) with timing
+- Built React frontend with RTK-Query, terminal-style UI, command parser
+- Set up `go:embed` for single-binary deployment
+- Created Makefile with `full`, `dev`, `quick` targets
+- Uploaded design doc + diary + source material to reMarkable (verified)
+- Added 12 detailed tasks to ticket
+
+### Why
+Phase 1 is the foundation — every subsequent phase builds on the identity resolution and terminal UI infrastructure.
+
+### What worked
+- `identity.DefaultDirectory()` returns a caching directory (250K entries, 24h TTL) — perfect for our use case
+- `BaseDirectory.ResolveHandleDNS()` and `ResolveHandleWellKnown()` give us the step-by-step detail we need
+- `identity.ParseIdentity()` extracts atproto-specific fields (signing key, PDS, handle) from generic DID documents
+- `syntax.ParseAtIdentifier()` correctly distinguishes handles from DIDs
+- The go:embed approach works cleanly — `make full && ./atproto-did-explorer` produces a working single binary
+- Live test: `did:plc:ewvi7nxzyoun6zhxrhs64oiz` resolved to `atproto.com` with bidirectional verification ✓
+- Live test: `bsky.app` resolved via DNS TXT in 89ms ✓
+
+### What didn't work
+- Initial resolver code used `identity.NewDefaultDirectory()` and `identity.DirectoryOpts` which don't exist — the actual API is `identity.DefaultDirectory()` which returns a `Directory` interface (backed by `CacheDirectory` wrapping `BaseDirectory`)
+- Port 8080 was already in use on the machine — switched to 8090
+- `identity.Directory` is an interface, so calling `ResolveDID` on it directly doesn't work — needed to use `BaseDirectory` directly for step-by-step resolution, while using the full `Directory` for the simple lookup endpoint
+- TypeScript `verbatimModuleSyntax` required `import type` for type-only imports
+
+### What I learned
+- The indigo identity package has two layers: `BaseDirectory` (direct resolution, no caching) and `Directory` (interface, usually wrapped with `CacheDirectory`)
+- For step-by-step resolution we need `BaseDirectory` directly (to call DNS and HTTPS resolution separately)
+- `bsky.social` handles skip DNS resolution (configured via `SkipDNSDomainSuffixes`) because the primary Bluesky PDS only supports HTTP resolution
+- The `Identity` struct from `ParseIdentity()` uses maps for keys and services (not ordered), which is important for the DID document view
+
+### What was tricky to build
+- The resolver had to use BOTH `BaseDirectory` (for individual step tracking) AND the `Directory` interface (for cached lookups). The solution: store both in the `Directory` struct, use `BaseDirectory` for detailed step-by-step calls, and keep the cached `Directory` for simple lookups.
+- CORS middleware was needed because during development, the Vite dev server proxies to the Go backend on a different port. In production (embedded), CORS isn't needed but doesn't hurt.
+
+### What warrants a second pair of eyes
+- The `resolveFromHandle` method: the step-by-step DNS/HTTPS calls use `BaseDirectory` directly, but then the final DID resolution uses `BaseDirectory.ResolveDID` (not cached). This means we don't get the benefit of caching for DID doc resolution. Should we also call the cached `Directory.LookupHandle()` and cross-check?
+- The `Verified` field logic: currently, for handle resolution, we check `ident.DeclaredHandle() == handle`, but we don't re-resolve the handle back to the DID (we already did that via `ResolveHandle`). The verification step duration is 0ms because the result was cached — this is correct behavior but might confuse users.
+
+### What should be done in the future
+- Phase 2: Polish the terminal UI, add DIDDocumentView component
+- Phase 3: Repository explorer backend + frontend
+- Phase 4: Permission scope parser
+- Phase 5: Firehose WebSocket monitor
+
+### Code review instructions
+- Start at `internal/resolver/directory.go` — the core resolution logic
+- Check that step-by-step resolution matches the indigo API contract
+- Verify the frontend `App.tsx` command parser handles all cases
+- Test: `make full && ./atproto-did-explorer` → visit `http://localhost:8090`
+
+### Technical details
+- Go version: 1.26.3 (upgraded from 1.25.5 by indigo dependency)
+- Indigo version: v0.0.0-20260529183052-5368f55344e0
+- Frontend bundle: 273KB JS + 4KB CSS (gzip: 87KB + 1.2KB)
+- API response time: ~300ms for handle resolution (DNS + HTTPS + DID + verification)

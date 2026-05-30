@@ -13,3 +13,12 @@ Step 1: Research complete — 27 spec docs downloaded, 48KB design guide written
 
 - /home/manuel/code/wesen/2026-05-30--at-proto-did/ttmp/2026/05/30/ATPROTO-001--at-protocol-did-website-go-react-vite-rtk-query/design-doc/01-at-protocol-did-website-design-implementation-guide.md — Primary design document
 
+
+## 2026-05-30
+
+Step 2: Phase 1 complete — Go backend with 3 identity API endpoints, React frontend with retro terminal UI, single binary deployment (commit ef7deea)
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-05-30--at-proto-did/internal/resolver/directory.go — Core identity resolution logic
+

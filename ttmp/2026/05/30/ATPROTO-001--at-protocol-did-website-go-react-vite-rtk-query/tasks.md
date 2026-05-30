@@ -2,10 +2,10 @@
 
 ## TODO
 
-- [ ] Add tasks here
+- [x] Add tasks here
 
-- [ ] Phase 1: Go backend skeleton — go.mod, cmd/server/main.go, internal/api/identity.go, internal/resolver/directory.go, internal/embed/frontend.go, Makefile
-- [ ] Phase 1: Identity resolution API — GET /api/identity/resolve/{id}, GET /api/identity/verify/{handle}, GET /api/identity/did-document/{did}
+- [x] Phase 1: Go backend skeleton — go.mod, cmd/server/main.go, internal/api/identity.go, internal/resolver/directory.go, internal/embed/frontend.go, Makefile
+- [x] Phase 1: Identity resolution API — GET /api/identity/resolve/{id}, GET /api/identity/verify/{handle}, GET /api/identity/did-document/{did}
 - [ ] Phase 1: Frontend scaffold — Vite + React + RTK-Query setup, proxy config for /api
 - [ ] Phase 2: Terminal UI shell — TerminalLayout, PromptBar, ContentArea, command parser, retro CSS theme
 - [ ] Phase 2: IdentityView component — resolution steps display, DID document annotations, verification chain
