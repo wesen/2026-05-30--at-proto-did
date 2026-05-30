@@ -11,8 +11,8 @@
 - [x] Phase 2: IdentityView component — resolution steps display, DID document annotations, verification chain
 - [x] Phase 2: DIDDocumentView component — parsed DID document with field-level annotations and verification status
 - [x] Phase 3: Repository explorer — RepoView, RecordView, ATURIView, backend /api/repo/* endpoints
-- [ ] Phase 4: Permission scope parser — PermissionView, backend /api/permissions/explain/{scope}
-- [ ] Phase 5: Firehose monitor — WebSocket subscription, identity event filtering, FirehoseView component
-- [ ] Phase 6: Labels viewer — LabelView, signature verification, /api/labels/{did}
+- [x] Phase 4: Permission scope parser — PermissionView, backend /api/permissions/explain/{scope}
+- [x] Phase 5: Firehose monitor — WebSocket subscription, identity event filtering, FirehoseView component
+- [x] Phase 6: Labels viewer — LabelView, signature verification, /api/labels/{did}
 - [ ] Phase 7: Polish — error handling, keyboard navigation, command history, build optimization, README
 - [ ] Upload design doc + source material to reMarkable

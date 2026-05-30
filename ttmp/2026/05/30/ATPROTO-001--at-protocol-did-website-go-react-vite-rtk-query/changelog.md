@@ -31,3 +31,12 @@ Steps 3-4: Repo explorer + permission scope parser + frontend views (commits 8ce
 
 - /home/manuel/code/wesen/2026-05-30--at-proto-did/internal/permissions/parser.go — Full scope parser for 6 resource types
 
+
+## 2026-05-30
+
+Phases 5-6 complete: firehose WebSocket + labels fetcher. All 7 phases have backend support. Obsidian vault article written and committed.
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-05-30--at-proto-did/internal/firehose/subscriber.go — Firehose WebSocket subscriber
+
