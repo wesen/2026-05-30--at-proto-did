@@ -10,6 +10,7 @@ import (
 
 	"atproto-did-explorer/internal/resolver"
 	"atproto-did-explorer/internal/repo"
+	"atproto-did-explorer/internal/labels"
 	"atproto-did-explorer/internal/embed"
 	api "atproto-did-explorer/internal/api"
 
@@ -27,6 +28,12 @@ func main() {
 	// Repository reader
 	repoReader := repo.NewReader(dir.Base())
 
+	// Label fetcher
+	labelFetcher := labels.NewFetcher(dir.Base())
+
+	// Firehose manager
+	firehoseMgr := api.NewFirehoseManager()
+
 	// API routes
 	mux.HandleFunc("GET /api/identity/resolve/{identifier}", resolveIdentity(dir))
 	mux.HandleFunc("GET /api/identity/verify/{handle}", verifyHandle(dir))
@@ -35,6 +42,9 @@ func main() {
 	mux.HandleFunc("GET /api/repo/records/{did}/{collection}", api.ListRecords(repoReader))
 	mux.HandleFunc("GET /api/repo/record/{did}/{collection}/{rkey}", api.GetRecord(repoReader))
 	mux.HandleFunc("GET /api/permissions/explain/{scope}", api.ExplainPermission())
+	mux.HandleFunc("GET /api/labels/{did}", api.GetLabels(labelFetcher))
+	mux.HandleFunc("GET /api/firehose/status", api.FirehoseStatusHandler(firehoseMgr))
+	mux.HandleFunc("GET /api/firehose/ws", firehoseMgr.Handler())
 
 	// Health check
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {

@@ -2,7 +2,10 @@ module atproto-did-explorer
 
 go 1.26
 
-require github.com/bluesky-social/indigo v0.0.0-20260529183052-5368f55344e0
+require (
+	github.com/bluesky-social/indigo v0.0.0-20260529183052-5368f55344e0
+	github.com/gorilla/websocket v1.5.3
+)
 
 require (
 	github.com/beorn7/perks v1.0.1 // indirect

@@ -1,0 +1,18 @@
+- generic [ref=e1]:
+  - generic [ref=e3]:
+    - generic [ref=e4]: ╔══════════════════════════════════════════════╗ ║ AT PROTOCOL DID EXPLORER ║ ║ Identity · Repos · Permissions ║ ╚══════════════════════════════════════════════╝
+    - generic [ref=e7]:
+      - text: AT Protocol DID Explorer v0.1.0
+      - text: Explore the identity layer of the AT Protocol in real time. Type a handle or DID to resolve, or use help for commands.
+      - text: "Examples:"
+      - text: alice.bsky.social
+      - text: did:plc:ewvi7nxzyoun6zhxrhs64oiz
+      - text: repo did:plc:ewvi7nxzyoun6zhxrhs64oiz
+      - text: permissions identity:handle
+    - generic [ref=e8]:
+      - generic [ref=e9]: ▸
+      - textbox "enter handle, DID, or command…" [active] [ref=e10]
+    - generic [ref=e11]:
+      - generic [ref=e12]: atproto-did-explorer v0.1.0
+      - generic [ref=e13]: ready
+  - status [ref=e14]: 1Password menu is available. Press down arrow to select.
