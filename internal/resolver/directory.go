@@ -18,6 +18,11 @@ type Directory struct {
 	base   *identity.BaseDirectory
 }
 
+// Base returns the underlying BaseDirectory for use by other packages.
+func (d *Directory) Base() *identity.BaseDirectory {
+	return d.base
+}
+
 // NewDirectory creates a new resolver with the default indigo identity directory.
 func NewDirectory() (*Directory, error) {
 	base := &identity.BaseDirectory{

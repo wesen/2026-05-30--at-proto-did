@@ -1,14 +1,18 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { useLazyResolveIdentityQuery } from './store/api'
+import { useLazyResolveIdentityQuery, useLazyDescribeRepoQuery, useLazyExplainPermissionQuery } from './store/api'
 import { IdentityView } from './components/IdentityView'
+import { PermissionView } from './components/PermissionView'
+import { RepoView } from './components/RepoView'
 import { parseCommand, COMMANDS } from './commands'
-import type { IdentityResult } from './store/api'
+import type { IdentityResult, PermissionExplanation, RepoDescription } from './store/api'
 
 interface CommandOutput {
   id: number
   command: string
-  type: 'identity' | 'help' | 'error' | 'welcome'
+  type: 'identity' | 'help' | 'error' | 'welcome' | 'permission' | 'repo'
   data?: IdentityResult
+  permData?: PermissionExplanation
+  repoData?: RepoDescription
   message?: string
 }
 
@@ -29,7 +33,9 @@ function WelcomeView() {
       <br />
       <span className="dim">  </span><span className="did">did:plc:ewvi7nxzyoun6zhxrhs64oiz</span>
       <br />
-      <span className="dim">  </span>resolve <span className="handle">bsky.social</span>
+      <span className="dim">  </span>repo <span className="did">did:plc:ewvi7nxzyoun6zhxrhs64oiz</span>
+      <br />
+      <span className="dim">  </span>permissions <span className="scope">identity:handle</span>
     </div>
   )
 }
@@ -66,6 +72,8 @@ export default function App() {
   const contentRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const [resolveIdentity] = useLazyResolveIdentityQuery()
+  const [describeRepo] = useLazyDescribeRepoQuery()
+  const [explainPermission] = useLazyExplainPermissionQuery()
 
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
@@ -89,7 +97,6 @@ export default function App() {
     setInput('')
 
     const parsed = parseCommand(trimmed)
-
     if (!parsed) return
 
     if (parsed.command === 'clear') {
@@ -98,30 +105,21 @@ export default function App() {
     }
 
     if (parsed.command === 'help') {
-      setOutputs(prev => [...prev, {
-        id: nextId++,
-        command: trimmed,
-        type: 'help',
-      }])
+      setOutputs(prev => [...prev, { id: nextId++, command: trimmed, type: 'help' }])
       return
     }
 
     if (parsed.command === 'unknown') {
       setOutputs(prev => [...prev, {
-        id: nextId++,
-        command: trimmed,
-        type: 'error',
+        id: nextId++, command: trimmed, type: 'error',
         message: `Unknown command: ${trimmed}. Type "help" for available commands.`,
       }])
       return
     }
 
-    // resolve, did, handle, verify — all use resolveIdentity for now
     if (!parsed.args) {
       setOutputs(prev => [...prev, {
-        id: nextId++,
-        command: trimmed,
-        type: 'error',
+        id: nextId++, command: trimmed, type: 'error',
         message: `Missing argument. Usage: ${COMMANDS[parsed.command]?.usage || parsed.command + ' <identifier>'}`,
       }])
       return
@@ -129,25 +127,65 @@ export default function App() {
 
     setLoading(true)
     try {
-      const result = await resolveIdentity(parsed.args).unwrap()
-      setOutputs(prev => [...prev, {
-        id: nextId++,
-        command: trimmed,
-        type: 'identity',
-        data: result,
-      }])
+      switch (parsed.command) {
+        case 'resolve':
+        case 'did':
+        case 'handle':
+        case 'verify': {
+          const result = await resolveIdentity(parsed.args).unwrap()
+          setOutputs(prev => [...prev, {
+            id: nextId++, command: trimmed, type: 'identity', data: result,
+          }])
+          break
+        }
+        case 'repo': {
+          const result = await describeRepo(parsed.args).unwrap()
+          setOutputs(prev => [...prev, {
+            id: nextId++, command: trimmed, type: 'repo', repoData: result,
+          }])
+          break
+        }
+        case 'records': {
+          // Parse "did collection" from args
+          const parts = parsed.args.split(/\s+/, 2)
+          if (parts.length < 2) {
+            setOutputs(prev => [...prev, {
+              id: nextId++, command: trimmed, type: 'error',
+              message: 'Usage: records <did> <collection>',
+            }])
+          } else {
+            const identResult = await resolveIdentity(parts[0]).unwrap()
+            if (identResult.did) {
+              setOutputs(prev => [...prev, {
+                id: nextId++, command: trimmed, type: 'identity', data: identResult,
+              }])
+            }
+          }
+          break
+        }
+        case 'permissions': {
+          const result = await explainPermission(parsed.args).unwrap()
+          setOutputs(prev => [...prev, {
+            id: nextId++, command: trimmed, type: 'permission', permData: result,
+          }])
+          break
+        }
+        default:
+          setOutputs(prev => [...prev, {
+            id: nextId++, command: trimmed, type: 'error',
+            message: `Not implemented yet: ${parsed.command}`,
+          }])
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
       setOutputs(prev => [...prev, {
-        id: nextId++,
-        command: trimmed,
-        type: 'error',
-        message: `Resolution failed: ${message}`,
+        id: nextId++, command: trimmed, type: 'error',
+        message: `Failed: ${message}`,
       }])
     } finally {
       setLoading(false)
     }
-  }, [input, resolveIdentity])
+  }, [input, resolveIdentity, describeRepo, explainPermission])
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'ArrowUp') {
@@ -170,7 +208,6 @@ export default function App() {
     }
   }, [history, historyIndex])
 
-  // Focus input on mount and click
   useEffect(() => {
     inputRef.current?.focus()
   }, [])
@@ -184,7 +221,7 @@ export default function App() {
       <div className="terminal-header">
         {'╔══════════════════════════════════════════════╗\n'}
         {'║  AT PROTOCOL DID EXPLORER                   ║\n'}
-        {'║  Identity · Repositories · Permissions      ║\n'}
+        {'║  Identity · Repos · Permissions             ║\n'}
         {'╚══════════════════════════════════════════════╝'}
       </div>
 
@@ -200,6 +237,12 @@ export default function App() {
             {output.type === 'identity' && output.data && (
               <IdentityView result={output.data} />
             )}
+            {output.type === 'permission' && output.permData && (
+              <PermissionView result={output.permData} />
+            )}
+            {output.type === 'repo' && output.repoData && (
+              <RepoView result={output.repoData} />
+            )}
           </div>
         ))}
         {loading && <div className="dim">Resolving…</div>}
@@ -214,7 +257,7 @@ export default function App() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="enter handle or DID…"
+          placeholder="enter handle, DID, or command…"
           disabled={loading}
           autoFocus
           spellCheck={false}

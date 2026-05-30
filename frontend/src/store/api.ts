@@ -56,6 +56,49 @@ export interface DIDDocumentResult {
   handleVerified: boolean
 }
 
+export interface PermissionExplanation {
+  scope: string
+  resource: string
+  resourceDescription: string
+  parameters: Record<string, ParamDetail>
+  summary: string
+  riskLevel: string
+  riskExplanation: string
+}
+
+export interface ParamDetail {
+  value: string
+  values?: string[]
+  description: string
+  isWildcard: boolean
+}
+
+export interface CollectionInfo {
+  name: string
+  count: number
+  rev: string
+}
+
+export interface RepoDescription {
+  did: string
+  handle: string
+  collections: CollectionInfo[]
+  handleVerified: boolean
+}
+
+export interface RecordEntry {
+  uri: string
+  cid: string
+  val: Record<string, unknown>
+}
+
+export interface RecordList {
+  did: string
+  collection: string
+  records: RecordEntry[]
+  cursor: string
+}
+
 export const atprotoApi = createApi({
   reducerPath: 'atprotoApi',
   baseQuery: fetchBaseQuery({ baseUrl: '/api' }),
@@ -69,6 +112,16 @@ export const atprotoApi = createApi({
     getDIDDocument: builder.query<DIDDocumentResult, string>({
       query: (did) => `identity/did-document/${encodeURIComponent(did)}`,
     }),
+    describeRepo: builder.query<RepoDescription, string>({
+      query: (did) => `repo/describe/${encodeURIComponent(did)}`,
+    }),
+    listRecords: builder.query<RecordList, { did: string; collection: string }>({
+      query: ({ did, collection }) =>
+        `repo/records/${encodeURIComponent(did)}/${collection}`,
+    }),
+    explainPermission: builder.query<PermissionExplanation, string>({
+      query: (scope) => `permissions/explain/${encodeURIComponent(scope)}`,
+    }),
   }),
 })
 
@@ -76,7 +129,13 @@ export const {
   useResolveIdentityQuery,
   useVerifyHandleQuery,
   useGetDIDDocumentQuery,
+  useDescribeRepoQuery,
+  useListRecordsQuery,
+  useExplainPermissionQuery,
   useLazyResolveIdentityQuery,
   useLazyVerifyHandleQuery,
   useLazyGetDIDDocumentQuery,
+  useLazyDescribeRepoQuery,
+  useLazyListRecordsQuery,
+  useLazyExplainPermissionQuery,
 } = atprotoApi

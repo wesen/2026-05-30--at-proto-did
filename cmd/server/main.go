@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"atproto-did-explorer/internal/resolver"
+	"atproto-did-explorer/internal/repo"
 	"atproto-did-explorer/internal/embed"
+	api "atproto-did-explorer/internal/api"
 
 	"github.com/bluesky-social/indigo/atproto/syntax"
 )
@@ -22,10 +24,17 @@ func main() {
 
 	mux := http.NewServeMux()
 
+	// Repository reader
+	repoReader := repo.NewReader(dir.Base())
+
 	// API routes
 	mux.HandleFunc("GET /api/identity/resolve/{identifier}", resolveIdentity(dir))
 	mux.HandleFunc("GET /api/identity/verify/{handle}", verifyHandle(dir))
 	mux.HandleFunc("GET /api/identity/did-document/{did}", getDIDDocument(dir))
+	mux.HandleFunc("GET /api/repo/describe/{did}", api.DescribeRepo(repoReader))
+	mux.HandleFunc("GET /api/repo/records/{did}/{collection}", api.ListRecords(repoReader))
+	mux.HandleFunc("GET /api/repo/record/{did}/{collection}/{rkey}", api.GetRecord(repoReader))
+	mux.HandleFunc("GET /api/permissions/explain/{scope}", api.ExplainPermission())
 
 	// Health check
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {

@@ -19,6 +19,21 @@ const COMMANDS: Record<string, { name: string; desc: string; usage: string }> = 
     desc: 'Bidirectional handle verification only',
     usage: 'verify <handle>',
   },
+  repo: {
+    name: 'repo',
+    desc: 'Describe a repository (collections, handle verification)',
+    usage: 'repo <did>',
+  },
+  records: {
+    name: 'records',
+    desc: 'List records in a collection',
+    usage: 'records <did> <collection>',
+  },
+  permissions: {
+    name: 'permissions',
+    desc: 'Parse and explain a permission scope string',
+    usage: 'permissions <scope-string>',
+  },
   help: {
     name: 'help',
     desc: 'Show available commands',
@@ -54,10 +69,6 @@ export function parseCommand(input: string): ParsedCommand | null {
   }
 
   return { command: 'unknown', args: trimmed }
-}
-
-export function getHelpText(): string {
-  return ''
 }
 
 export { COMMANDS }
