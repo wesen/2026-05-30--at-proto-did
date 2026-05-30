@@ -22,3 +22,12 @@ Step 2: Phase 1 complete — Go backend with 3 identity API endpoints, React fro
 
 - /home/manuel/code/wesen/2026-05-30--at-proto-did/internal/resolver/directory.go — Core identity resolution logic
 
+
+## 2026-05-30
+
+Steps 3-4: Repo explorer + permission scope parser + frontend views (commits 8ce683c, 569ae7b). 11 tests passing.
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-05-30--at-proto-did/internal/permissions/parser.go — Full scope parser for 6 resource types
+
