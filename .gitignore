@@ -16,3 +16,6 @@ internal/embed/dist/
 *~
 .playwright-mcp/
 *.png
+
+# devctl
+.devctl/
