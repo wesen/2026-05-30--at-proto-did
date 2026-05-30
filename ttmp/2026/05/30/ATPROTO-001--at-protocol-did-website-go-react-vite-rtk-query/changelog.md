@@ -1,0 +1,15 @@
+# Changelog
+
+## 2026-05-30
+
+- Initial workspace created
+
+
+## 2026-05-30
+
+Step 1: Research complete — 27 spec docs downloaded, 48KB design guide written covering 7 protocol layers, 7 implementation phases, API contracts, and retro UI design
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-05-30--at-proto-did/ttmp/2026/05/30/ATPROTO-001--at-protocol-did-website-go-react-vite-rtk-query/design-doc/01-at-protocol-did-website-design-implementation-guide.md — Primary design document
+
