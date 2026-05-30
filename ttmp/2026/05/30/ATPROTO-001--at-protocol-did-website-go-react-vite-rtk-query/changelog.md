@@ -40,3 +40,12 @@ Phases 5-6 complete: firehose WebSocket + labels fetcher. All 7 phases have back
 
 - /home/manuel/code/wesen/2026-05-30--at-proto-did/internal/firehose/subscriber.go — Firehose WebSocket subscriber
 
+
+## 2026-05-30
+
+Phase 7 complete: All 8 frontend views implemented and tested. 14 commands. Labels fixed to use mod.bsky.app. (commit e0251ea)
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-05-30--at-proto-did/frontend/src/App.tsx — All command handlers + firehose WebSocket
+
