@@ -92,10 +92,10 @@ export function IdentityView({ result }: IdentityViewProps) {
         </div>
       </div>
 
-      {result.errors.length > 0 && (
+      {(result.errors?.length ?? 0) > 0 && (
         <div className="did-doc-section">
           <div className="error">Errors:</div>
-          {result.errors.map((err, i) => (
+          {result.errors!.map((err, i) => (
             <div key={i} className="error">  {err}</div>
           ))}
         </div>

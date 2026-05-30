@@ -6,8 +6,8 @@ const COMMANDS: Record<string, { name: string; desc: string; usage: string }> = 
   },
   did: {
     name: 'did',
-    desc: 'Fetch and parse a DID document',
-    usage: 'did <did>',
+    desc: 'Fetch and parse a DID document with field annotations',
+    usage: 'did <did-or-handle>',
   },
   handle: {
     name: 'handle',
@@ -29,10 +29,30 @@ const COMMANDS: Record<string, { name: string; desc: string; usage: string }> = 
     desc: 'List records in a collection',
     usage: 'records <did> <collection>',
   },
+  record: {
+    name: 'record',
+    desc: 'Fetch a single record by AT-URI or components',
+    usage: 'record <at-uri> | record <did> <collection> <rkey>',
+  },
   permissions: {
     name: 'permissions',
     desc: 'Parse and explain a permission scope string',
     usage: 'permissions <scope-string>',
+  },
+  labels: {
+    name: 'labels',
+    desc: 'Show moderation labels for an account',
+    usage: 'labels <did>',
+  },
+  'at-uri': {
+    name: 'at-uri',
+    desc: 'Parse and explain an AT-URI',
+    usage: 'at-uri <at-uri>',
+  },
+  firehose: {
+    name: 'firehose',
+    desc: 'Start monitoring the firehose for identity events',
+    usage: 'firehose',
   },
   help: {
     name: 'help',
@@ -64,7 +84,7 @@ export function parseCommand(input: string): ParsedCommand | null {
   }
 
   // Treat unknown single tokens as resolve (convenience)
-  if (!args && command !== 'help' && command !== 'clear') {
+  if (!args && command !== 'help' && command !== 'clear' && command !== 'firehose') {
     return { command: 'resolve', args: command }
   }
 

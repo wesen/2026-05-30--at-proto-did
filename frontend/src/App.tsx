@@ -1,18 +1,47 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { useLazyResolveIdentityQuery, useLazyDescribeRepoQuery, useLazyExplainPermissionQuery } from './store/api'
+import {
+  useLazyResolveIdentityQuery,
+  useLazyGetDIDDocumentQuery,
+  useLazyDescribeRepoQuery,
+  useLazyListRecordsQuery,
+  useLazyExplainPermissionQuery,
+  useLazyGetLabelsQuery,
+  useLazyGetRecordQuery,
+} from './store/api'
 import { IdentityView } from './components/IdentityView'
+import { DIDDocumentView } from './components/DIDDocumentView'
 import { PermissionView } from './components/PermissionView'
 import { RepoView } from './components/RepoView'
+import { RecordListView, RecordView } from './components/RecordView'
+import { LabelView } from './components/LabelView'
+import { FirehoseView } from './components/FirehoseView'
+import { ATURIView } from './components/ATURIView'
 import { parseCommand, COMMANDS } from './commands'
-import type { IdentityResult, PermissionExplanation, RepoDescription } from './store/api'
+import type { IdentityResult, DIDDocumentResult, PermissionExplanation, RepoDescription, RecordList, RecordResult, LabelResult } from './store/api'
+
+interface FirehoseEvent {
+  type: string
+  seq: number
+  did: string
+  time: string
+  detail: string
+}
+
+type OutputType = 'identity' | 'did-doc' | 'help' | 'error' | 'welcome' | 'permission' |
+  'repo' | 'records' | 'record' | 'labels' | 'firehose' | 'at-uri'
 
 interface CommandOutput {
   id: number
   command: string
-  type: 'identity' | 'help' | 'error' | 'welcome' | 'permission' | 'repo'
-  data?: IdentityResult
+  type: OutputType
+  identityData?: IdentityResult
+  didDocData?: DIDDocumentResult
   permData?: PermissionExplanation
   repoData?: RepoDescription
+  recordListData?: RecordList
+  recordData?: RecordResult
+  labelData?: LabelResult
+  atUriData?: string
   message?: string
 }
 
@@ -22,7 +51,7 @@ function WelcomeView() {
   return (
     <div className="welcome">
       <span className="highlight">AT Protocol DID Explorer</span>
-      {' '}v0.1.0
+      {' '}v0.2.0
       <br /><br />
       Explore the identity layer of the AT Protocol in real time.
       Type a handle or DID to resolve, or use <span className="handle">help</span> for commands.
@@ -35,7 +64,15 @@ function WelcomeView() {
       <br />
       <span className="dim">  </span>repo <span className="did">did:plc:ewvi7nxzyoun6zhxrhs64oiz</span>
       <br />
+      <span className="dim">  </span>did <span className="did">did:plc:ewvi7nxzyoun6zhxrhs64oiz</span>
+      <br />
       <span className="dim">  </span>permissions <span className="scope">identity:handle</span>
+      <br />
+      <span className="dim">  </span>at-uri <span className="at-uri">at://did:plc:ewvi7nxzyoun6zhxrhs64oiz/app.bsky.actor.profile/self</span>
+      <br />
+      <span className="dim">  </span>labels <span className="did">did:plc:ewvi7nxzyoun6zhxrhs64oiz</span>
+      <br />
+      <span className="dim">  </span>firehose
     </div>
   )
 }
@@ -71,9 +108,20 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  // Firehose state
+  const [firehoseEvents, setFirehoseEvents] = useState<FirehoseEvent[]>([])
+  const [firehoseConnected, setFirehoseConnected] = useState(false)
+  const wsRef = useRef<WebSocket | null>(null)
+
+  // Lazy API queries
   const [resolveIdentity] = useLazyResolveIdentityQuery()
+  const [getDIDDocument] = useLazyGetDIDDocumentQuery()
   const [describeRepo] = useLazyDescribeRepoQuery()
+  const [listRecords] = useLazyListRecordsQuery()
   const [explainPermission] = useLazyExplainPermissionQuery()
+  const [getLabels] = useLazyGetLabelsQuery()
+  const [getRecord] = useLazyGetRecordQuery()
 
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
@@ -86,6 +134,34 @@ export default function App() {
   useEffect(() => {
     scrollToBottom()
   }, [outputs, scrollToBottom])
+
+  const stopFirehose = useCallback(() => {
+    if (wsRef.current) {
+      wsRef.current.close()
+      wsRef.current = null
+    }
+    setFirehoseConnected(false)
+  }, [])
+
+  const startFirehose = useCallback(() => {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const wsUrl = `${protocol}//${window.location.host}/api/firehose/ws`
+    const ws = new WebSocket(wsUrl)
+    wsRef.current = ws
+
+    ws.onopen = () => setFirehoseConnected(true)
+    ws.onclose = () => setFirehoseConnected(false)
+    ws.onerror = () => setFirehoseConnected(false)
+
+    ws.onmessage = (event) => {
+      try {
+        const evt = JSON.parse(event.data) as FirehoseEvent
+        setFirehoseEvents(prev => [evt, ...prev].slice(0, 200))
+      } catch {
+        // skip malformed
+      }
+    }
+  }, [])
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()
@@ -109,6 +185,13 @@ export default function App() {
       return
     }
 
+    if (parsed.command === 'firehose') {
+      setFirehoseEvents([])
+      startFirehose()
+      setOutputs(prev => [...prev, { id: nextId++, command: trimmed, type: 'firehose' }])
+      return
+    }
+
     if (parsed.command === 'unknown') {
       setOutputs(prev => [...prev, {
         id: nextId++, command: trimmed, type: 'error',
@@ -117,7 +200,7 @@ export default function App() {
       return
     }
 
-    if (!parsed.args) {
+    if (!parsed.args && parsed.command !== 'firehose') {
       setOutputs(prev => [...prev, {
         id: nextId++, command: trimmed, type: 'error',
         message: `Missing argument. Usage: ${COMMANDS[parsed.command]?.usage || parsed.command + ' <identifier>'}`,
@@ -129,12 +212,27 @@ export default function App() {
     try {
       switch (parsed.command) {
         case 'resolve':
-        case 'did':
         case 'handle':
         case 'verify': {
           const result = await resolveIdentity(parsed.args).unwrap()
           setOutputs(prev => [...prev, {
-            id: nextId++, command: trimmed, type: 'identity', data: result,
+            id: nextId++, command: trimmed, type: 'identity', identityData: result,
+          }])
+          break
+        }
+        case 'did': {
+          // First resolve to get the DID, then fetch full doc
+          const identity = await resolveIdentity(parsed.args).unwrap()
+          if (!identity.did) {
+            setOutputs(prev => [...prev, {
+              id: nextId++, command: trimmed, type: 'error',
+              message: 'Could not resolve DID from input',
+            }])
+            break
+          }
+          const docResult = await getDIDDocument(identity.did).unwrap()
+          setOutputs(prev => [...prev, {
+            id: nextId++, command: trimmed, type: 'did-doc', didDocData: docResult,
           }])
           break
         }
@@ -146,21 +244,46 @@ export default function App() {
           break
         }
         case 'records': {
-          // Parse "did collection" from args
           const parts = parsed.args.split(/\s+/, 2)
           if (parts.length < 2) {
             setOutputs(prev => [...prev, {
               id: nextId++, command: trimmed, type: 'error',
               message: 'Usage: records <did> <collection>',
             }])
-          } else {
-            const identResult = await resolveIdentity(parts[0]).unwrap()
-            if (identResult.did) {
-              setOutputs(prev => [...prev, {
-                id: nextId++, command: trimmed, type: 'identity', data: identResult,
-              }])
-            }
+            break
           }
+          const result = await listRecords({ did: parts[0], collection: parts[1] }).unwrap()
+          setOutputs(prev => [...prev, {
+            id: nextId++, command: trimmed, type: 'records', recordListData: result,
+          }])
+          break
+        }
+        case 'record': {
+          // Parse at-uri or "did collection rkey"
+          let did: string, collection: string, rkey: string
+          if (parsed.args.startsWith('at://')) {
+            const rest = parsed.args.slice(5)
+            const parts = rest.split('/')
+            did = parts[0]
+            collection = parts[1]
+            rkey = parts[2]
+          } else {
+            const parts = parsed.args.split(/\s+/, 3)
+            did = parts[0]
+            collection = parts[1]
+            rkey = parts[2]
+          }
+          if (!did || !collection || !rkey) {
+            setOutputs(prev => [...prev, {
+              id: nextId++, command: trimmed, type: 'error',
+              message: 'Usage: record <at-uri> or record <did> <collection> <rkey>',
+            }])
+            break
+          }
+          const result = await getRecord({ did, collection, rkey }).unwrap()
+          setOutputs(prev => [...prev, {
+            id: nextId++, command: trimmed, type: 'record', recordData: result,
+          }])
           break
         }
         case 'permissions': {
@@ -170,10 +293,23 @@ export default function App() {
           }])
           break
         }
+        case 'labels': {
+          const result = await getLabels(parsed.args).unwrap()
+          setOutputs(prev => [...prev, {
+            id: nextId++, command: trimmed, type: 'labels', labelData: result,
+          }])
+          break
+        }
+        case 'at-uri': {
+          setOutputs(prev => [...prev, {
+            id: nextId++, command: trimmed, type: 'at-uri', atUriData: parsed.args,
+          }])
+          break
+        }
         default:
           setOutputs(prev => [...prev, {
             id: nextId++, command: trimmed, type: 'error',
-            message: `Not implemented yet: ${parsed.command}`,
+            message: `Not implemented: ${parsed.command}`,
           }])
       }
     } catch (err: unknown) {
@@ -185,7 +321,7 @@ export default function App() {
     } finally {
       setLoading(false)
     }
-  }, [input, resolveIdentity, describeRepo, explainPermission])
+  }, [input, resolveIdentity, getDIDDocument, describeRepo, listRecords, explainPermission, getLabels, getRecord, startFirehose])
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'ArrowUp') {
@@ -221,7 +357,7 @@ export default function App() {
       <div className="terminal-header">
         {'╔══════════════════════════════════════════════╗\n'}
         {'║  AT PROTOCOL DID EXPLORER                   ║\n'}
-        {'║  Identity · Repos · Permissions             ║\n'}
+        {'║  Identity · Repos · Permissions · Labels     ║\n'}
         {'╚══════════════════════════════════════════════╝'}
       </div>
 
@@ -234,14 +370,36 @@ export default function App() {
             {output.type === 'welcome' && <WelcomeView />}
             {output.type === 'help' && <HelpView />}
             {output.type === 'error' && <ErrorView message={output.message || 'Unknown error'} />}
-            {output.type === 'identity' && output.data && (
-              <IdentityView result={output.data} />
+            {output.type === 'identity' && output.identityData && (
+              <IdentityView result={output.identityData} />
+            )}
+            {output.type === 'did-doc' && output.didDocData && (
+              <DIDDocumentView result={output.didDocData} />
             )}
             {output.type === 'permission' && output.permData && (
               <PermissionView result={output.permData} />
             )}
             {output.type === 'repo' && output.repoData && (
               <RepoView result={output.repoData} />
+            )}
+            {output.type === 'records' && output.recordListData && (
+              <RecordListView result={output.recordListData} />
+            )}
+            {output.type === 'record' && output.recordData && (
+              <RecordView result={output.recordData} />
+            )}
+            {output.type === 'labels' && output.labelData && (
+              <LabelView result={output.labelData} />
+            )}
+            {output.type === 'firehose' && (
+              <FirehoseView
+                events={firehoseEvents}
+                connected={firehoseConnected}
+                onStop={stopFirehose}
+              />
+            )}
+            {output.type === 'at-uri' && output.atUriData && (
+              <ATURIView uri={output.atUriData} />
             )}
           </div>
         ))}
@@ -266,8 +424,11 @@ export default function App() {
       </form>
 
       <div className="status-bar">
-        <span>atproto-did-explorer v0.1.0</span>
-        <span>{loading ? 'resolving…' : 'ready'}</span>
+        <span>atproto-did-explorer v0.2.0</span>
+        <span>
+          {firehoseConnected && <span className="valid">◈ firehose </span>}
+          {loading ? 'resolving…' : 'ready'}
+        </span>
       </div>
     </div>
   )

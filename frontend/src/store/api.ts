@@ -99,6 +99,26 @@ export interface RecordList {
   cursor: string
 }
 
+export interface RecordResult {
+  uri: string
+  cid: string
+  val: Record<string, unknown>
+}
+
+export interface Label {
+  src: string
+  uri: string
+  val: string
+  neg: boolean
+  sig: string
+  cts: string
+}
+
+export interface LabelResult {
+  did: string
+  labels: Label[]
+}
+
 export const atprotoApi = createApi({
   reducerPath: 'atprotoApi',
   baseQuery: fetchBaseQuery({ baseUrl: '/api' }),
@@ -122,6 +142,13 @@ export const atprotoApi = createApi({
     explainPermission: builder.query<PermissionExplanation, string>({
       query: (scope) => `permissions/explain/${encodeURIComponent(scope)}`,
     }),
+    getRecord: builder.query<RecordResult, { did: string; collection: string; rkey: string }>({
+      query: ({ did, collection, rkey }) =>
+        `repo/record/${encodeURIComponent(did)}/${collection}/${rkey}`,
+    }),
+    getLabels: builder.query<LabelResult, string>({
+      query: (did) => `labels/${encodeURIComponent(did)}`,
+    }),
   }),
 })
 
@@ -138,4 +165,6 @@ export const {
   useLazyDescribeRepoQuery,
   useLazyListRecordsQuery,
   useLazyExplainPermissionQuery,
+  useLazyGetRecordQuery,
+  useLazyGetLabelsQuery,
 } = atprotoApi
