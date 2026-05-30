@@ -5,6 +5,20 @@ topics:
       description: Backend services
     - slug: websocket
       description: WebSocket lifecycle & events
+    - slug: atproto
+      description: ATPROTO-001 topic
+    - slug: did
+      description: ATPROTO-001 topic
+    - slug: go
+      description: ATPROTO-001 topic
+    - slug: identity
+      description: ATPROTO-001 topic
+    - slug: react
+      description: ATPROTO-001 topic
+    - slug: rtk-query
+      description: ATPROTO-001 topic
+    - slug: vite
+      description: ATPROTO-001 topic
 docTypes:
     - slug: design-doc
       description: Structured rationale and architecture notes
